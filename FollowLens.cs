@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -347,7 +347,10 @@ namespace FollowLens
 
     internal sealed class AppContext : ApplicationContext
     {
+        internal const string ShowSignalName = "Local\\FollowLens.ShowSettings.1.4";
         private readonly MessageWindow window = new MessageWindow();
+        private readonly EventWaitHandle showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
+        private readonly System.Windows.Forms.Timer showSignalTimer = new System.Windows.Forms.Timer();
         private readonly LensEngine engine = new LensEngine();
         private readonly NotifyIcon tray;
         private Settings settings;
@@ -384,6 +387,12 @@ namespace FollowLens
                 else if (id == 11) Warn("未能启用鼠标侧键与滚轮监听。键盘快捷键与托盘开关仍可使用。");
             };
             window.WheelReceived += QueueWheel;
+            showSignalTimer.Interval = 250;
+            showSignalTimer.Tick += delegate
+            {
+                if (!closing && showSignal.WaitOne(0)) ShowSettings();
+            };
+            showSignalTimer.Start();
             hotkeyReady = Register(settings);
             saveTimer.Interval = 700; saveTimer.Tick += delegate { saveTimer.Stop(); try { settings.Write(Settings.FilePath); } catch { } };
             if (!startHidden) ShowSettings();
@@ -475,6 +484,8 @@ namespace FollowLens
             if (closing) return; closing = true;
             if (mouse != null) mouse.Dispose();
             saveTimer.Stop(); saveTimer.Dispose();
+            showSignalTimer.Stop(); showSignalTimer.Dispose();
+            showSignal.Dispose();
             try { settings.Write(Settings.FilePath); } catch { }
             Native.UnregisterHotKey(window.Handle, 1); Native.UnregisterHotKey(window.Handle, 2);
             engine.Dispose(); tray.Visible = false; tray.Dispose();
@@ -527,8 +538,15 @@ namespace FollowLens
             {
                 if (!first)
                 {
-                    IntPtr existing = Native.FindWindow(null, "FollowLens.Control.1.4");
-                    if (!trayOnly && existing != IntPtr.Zero) Native.PostMessage(existing, Native.WM_APP_SHOW, IntPtr.Zero, IntPtr.Zero);
+                    if (!trayOnly)
+                    {
+                        try
+                        {
+                            using (EventWaitHandle signal = EventWaitHandle.OpenExisting(AppContext.ShowSignalName))
+                                signal.Set();
+                        }
+                        catch (WaitHandleCannotBeOpenedException) { }
+                    }
                     return 0;
                 }
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);

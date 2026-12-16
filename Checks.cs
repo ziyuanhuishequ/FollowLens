@@ -17,6 +17,7 @@ namespace FollowLens
             Check("user-friendly portable defaults", DefaultPreferences);
             Check("portable settings round-trip", SettingsRoundTrip);
             Check("migrate previous settings once", Migration);
+            Check("single-instance window restore signal", ShowSignalRoundTrip);
             Check("quoted login command and tray mode", delegate {
                 Assert(LoginStart.Command(@"C:\演示 目录\FollowLens.exe") == "\"C:\\演示 目录\\FollowLens.exe\" --tray", "invalid command");
             });
@@ -69,6 +70,19 @@ namespace FollowLens
                 Assert(got.Feather == 24 && got.Sharpness == 45 && got.Animate && !got.Recording, "new render preferences changed");
             }
             finally { if (File.Exists(path)) File.Delete(path); if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); }
+        }
+
+        private static void ShowSignalRoundTrip()
+        {
+            string name = "Local\\FollowLens-check-" + Guid.NewGuid().ToString("N");
+            bool created;
+            using (var owner = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, name, out created))
+            using (var client = System.Threading.EventWaitHandle.OpenExisting(name))
+            {
+                Assert(created, "event unexpectedly existed");
+                client.Set();
+                Assert(owner.WaitOne(1000), "second instance signal was lost");
+            }
         }
 
         private static void Migration()
@@ -355,3 +369,4 @@ namespace FollowLens
         }
     }
 }
+
