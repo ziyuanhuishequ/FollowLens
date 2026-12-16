@@ -1,0 +1,20 @@
+name: 发布单文件版
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 构建并自检
+        shell: pwsh
+        run: |
+          ./build.ps1
+          ./dist/FollowLens.exe --self-test
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} ./dist/FollowLens.exe --title "随鼠聚焦 1.4 单文件版" --notes-file docs/release-1.4.md
