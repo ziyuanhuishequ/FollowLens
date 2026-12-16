@@ -34,7 +34,7 @@ try {
     $zip.Write($bytes,0,$bytes.Length)
 } finally { $zip.Dispose() }
 $exe = Join-Path $OutputDirectory 'FollowLens.exe'
-& $compiler /nologo "/resource:$licensePath,GPL.gz" /unsafe+ /target:winexe /platform:x64 /optimize+ /deterministic+ /codepage:65001 "/out:$exe" "/win32manifest:$PSScriptRoot\app.manifest" "/win32icon:$iconPath" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "$PSScriptRoot\FollowLens.cs" "$PSScriptRoot\Rendering.cs" "$PSScriptRoot\SettingsForm.cs" "$PSScriptRoot\Raster.cs" "$PSScriptRoot\Capture.cs" "$PSScriptRoot\Checks.cs" "$PSScriptRoot\EffectsForm.cs" "$PSScriptRoot\LoginStart.cs"
+& $compiler /nologo "/resource:$licensePath,GPL.gz" /unsafe+ /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$exe" "/win32manifest:$PSScriptRoot\app.manifest" "/win32icon:$iconPath" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "$PSScriptRoot\FollowLens.cs" "$PSScriptRoot\Rendering.cs" "$PSScriptRoot\SettingsForm.cs" "$PSScriptRoot\Raster.cs" "$PSScriptRoot\Capture.cs" "$PSScriptRoot\Checks.cs" "$PSScriptRoot\EffectsForm.cs" "$PSScriptRoot\LoginStart.cs"
 if ($LASTEXITCODE -ne 0) { throw '编译失败。' }
 Get-Item -LiteralPath $exe | Select-Object FullName,Length
 } finally {
