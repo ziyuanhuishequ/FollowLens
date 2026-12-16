@@ -8,7 +8,7 @@ namespace FollowLens
 {
     internal sealed class SettingsForm : Form
     {
-        private const int PageWidth = 560, PageHeight = 633;
+        private const int PageWidth = 560, PageHeight = 596;
         private static readonly Color Ink = Color.FromArgb(28, 48, 60);
         private static readonly Color Muted = Color.FromArgb(79, 101, 115);
         private static readonly Color Accent = Color.FromArgb(0, 115, 98);
@@ -23,13 +23,14 @@ namespace FollowLens
         private readonly Dictionary<Control, Rectangle> layout = new Dictionary<Control, Rectangle>();
         private readonly ToolTip tips = new ToolTip { InitialDelay = 350, AutoPopDelay = 9000 };
         private readonly RadioButton[] modes = new RadioButton[3];
-        private readonly ComboBox shape, mouse;
+        private readonly ComboBox shape;
         private readonly NumericUpDown width, height, zoom;
-        private readonly TrackBar dim, feather, sharpness;
+        private readonly TrackBar dim, feather;
         private readonly Label title, summary, status, widthLabel, heightLabel, circleHeight, zoomLabel;
-        private readonly Label dimLabel, dimValue, sharpLabel, sharpValue, featherValue;
+        private readonly Label dimLabel, dimValue, featherValue;
         private readonly TextBox shortcut;
-        private readonly CheckBox animate, recording, consume, wheel, startup;
+        private readonly CheckBox animate, hold, wheel, startup;
+        private readonly Label rendererLabel;
         private bool startupLoaded;
         private readonly Button save, start;
         private Font normalFont, titleFont, boldFont;
@@ -49,19 +50,18 @@ namespace FollowLens
             MaximizeBox = false;
             AutoScaleMode = AutoScaleMode.None;
             AutoScroll = true;
-            BackColor = Color.White;
+            BackColor = page.BackColor;
             ForeColor = Ink;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             SuspendLayout();
             page.SuspendLayout();
             Controls.Add(page);
-
             Panel header = Place(new Panel { BackColor = Night }, 0, 0, PageWidth, 79);
             title = Place(new Label { Text = "随鼠聚焦", ForeColor = Color.White,
                 TextAlign = ContentAlignment.MiddleLeft }, 21, 8, 216, 35, header);
             summary = Place(new Label { ForeColor = Color.FromArgb(191, 219, 222),
                 TextAlign = ContentAlignment.MiddleLeft }, 23, 43, 389, 24, header);
-            Place(new Label { Text = "单文件版  1.4", ForeColor = Color.FromArgb(119, 231, 208),
+            Place(new Label { Text = "单文件版  1.6", ForeColor = Color.FromArgb(119, 231, 208),
                 TextAlign = ContentAlignment.MiddleRight }, 415, 14, 122, 24, header);
             Place(new Label { Text = "Esc  关闭效果", ForeColor = Color.FromArgb(191, 219, 222),
                 TextAlign = ContentAlignment.MiddleRight }, 415, 43, 122, 24, header);
@@ -92,38 +92,33 @@ namespace FollowLens
             zoom = Number("放大倍率", 424, 112, 1, 5, .05m);
             zoom.DecimalPlaces = 2;
             tips.SetToolTip(zoom, "支持 1 至 5 倍。阅读小字时可先试 2 倍。");
-            sharpLabel = Caption("放大锐度", 24, 207, 84);
-            sharpness = Slider("放大锐度", 207, 0, 100, 5);
-            sharpValue = Reading(207);
-            tips.SetToolTip(sharpness, "提高数值可突出文字轮廓。调到 0 可关闭锐化。");
-            Caption("边缘虚化", 24, 244, 84);
-            feather = Slider("边缘虚化", 244, 0, 64, 4);
-            featherValue = Reading(244);
-            tips.SetToolTip(feather, "调节放大图像与原画面的过渡宽度，中心保持清晰。录屏兼容模式会保留柔和圆环边缘。");
-            dimLabel = Caption("外围暗度", 24, 281, 84);
-            dim = Slider("外围暗度", 281, 10, 90, 5);
-            dimValue = Reading(281);
-            animate = Tick("开关时淡入淡出", 24, 318, 229);
-            recording = Tick("录屏兼容模式", 288, 318, 248);
+            Caption("边缘虚化", 24, 207, 84);
+            feather = Slider("边缘虚化", 207, 0, 64, 4);
+            featherValue = Reading(207);
+            tips.SetToolTip(feather, "调节放大图像与原画面的过渡宽度，中心保持清晰。");
+            dimLabel = Caption("外围暗度", 24, 244, 84);
+            dim = Slider("外围暗度", 244, 10, 90, 5);
+            dimValue = Reading(244);
+            animate = Tick("开关时淡入淡出", 24, 281, 229);
+            rendererLabel = Place(new Label { Text = "原生缩放  ·  录屏可见", ForeColor = Muted,
+                TextAlign = ContentAlignment.MiddleLeft }, 288, 281, 248, 25);
             tips.SetToolTip(animate, "动画仅在开启和关闭时播放，移动时直接跟随光标。");
-            tips.SetToolTip(recording, "录屏时若看不到效果，请勾选此项。使用 Windows 放大组件，保留柔和圆环边缘，关闭锐化。");
-
-            Place(new Panel { BackColor = Rule }, 24, 357, 512, 1);
-            Caption("键盘开关", 24, 370, 242);
+            tips.SetToolTip(rendererLabel, "使用 Windows 原生缩放组件跟随鼠标，录屏时效果也会显示。");
+            Caption("键盘开关", 24, 333, 242);
             shortcut = Place(new TextBox { AccessibleName = "键盘开关", ReadOnly = true,
                 BackColor = Color.White, ShortcutsEnabled = false, TextAlign = HorizontalAlignment.Center },
-                24, 396, 248, 26);
-            Caption("单击输入框，再按新的组合键", 24, 425, 251).ForeColor = Muted;
-            Caption("鼠标侧键", 288, 370, 248);
-            mouse = Choose("鼠标侧键", 288, 396, 248, "不使用侧键", "侧键 1  ·  后退  (XButton1)", "侧键 2  ·  前进  (XButton2)");
-            consume = Tick("屏蔽该键原来的前进或后退操作", 288, 425, 250);
-            wheel = Tick("Ctrl + 滚轮调整区域大小，Ctrl + Shift + 滚轮调整倍率", 24, 457, 512);
+                24, 359, 248, 26);
+            Caption("单击输入框，再按新的组合键", 24, 388, 251).ForeColor = Muted;
+            hold = Tick("按住快捷键显示，松开后关闭", 288, 359, 248);
+            tips.SetToolTip(hold, "开启后按住完整快捷键时显示效果，松开 Ctrl、Alt、Shift 或主键后关闭。需要持续显示时，可从托盘菜单手动开启。");
+            wheel = Tick("Ctrl + 滚轮调整区域大小，Ctrl + Shift + 滚轮调整倍率", 24, 420, 512);
             tips.SetToolTip(wheel, "仅在效果开启时接管这两个滚轮组合。");
 
-            startup = Tick("开机启动（登录 Windows 后自动进入托盘）", 24, 489, 512);
+            startup = Tick("开机启动（登录 Windows 后自动进入托盘）", 24, 452, 512);
             tips.SetToolTip(startup, "只对当前用户生效。移动程序后，请重新勾选并保存。");
 
-            Panel footer = Place(new Panel { BackColor = Color.FromArgb(244, 248, 250) }, 0, 529, PageWidth, 104);
+            Place(new Panel { BackColor = Rule }, 24, 320, 512, 1);
+            Panel footer = Place(new Panel { BackColor = Color.FromArgb(244, 248, 250) }, 0, 492, PageWidth, 104);
             status = Place(new Label { TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Muted, AutoEllipsis = true }, 23, 9, 514, 25, footer);
             Button quit = ActionButton("退出程序", 24, 108, footer);
@@ -156,14 +151,11 @@ namespace FollowLens
             start.FlatAppearance.MouseOverBackColor = Color.FromArgb(0, 132, 112);
             start.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 97, 83);
             quit.Click += delegate { Application.ExitThread(); };
-            save.Click += delegate { if (ApplyPending()) Notice("设置已应用。关闭窗口后可用快捷键开关效果。", false); };
-            start.Click += delegate { if (ApplyPending()) { Hide(); app.Toggle(); } };
+            save.Click += delegate { if (ApplyPending()) Notice("设置已应用   ·   " + ShortcutHint(), false); };
+            start.Click += delegate { if (ApplyPending()) { Hide(); if (!app.Active) app.Toggle(); } };
             shape.SelectedIndexChanged += delegate { UpdateEnabled(); };
-            mouse.SelectedIndexChanged += delegate { UpdateEnabled(); };
-            recording.CheckedChanged += delegate { UpdateEnabled(); };
             width.ValueChanged += delegate { if (!loading) circleHeight.Text = width.Value.ToString("0"); };
             dim.ValueChanged += delegate { UpdateReadings(); };
-            sharpness.ValueChanged += delegate { UpdateReadings(); };
             feather.ValueChanged += delegate { UpdateReadings(); };
             shortcut.PreviewKeyDown += delegate(object sender, PreviewKeyDownEventArgs e)
                 { if (e.KeyCode != Keys.Tab) e.IsInputKey = true; };
@@ -241,7 +233,7 @@ namespace FollowLens
                     boldFont = new Font(normalFont, FontStyle.Bold);
                     Font = normalFont;
                     title.Font = titleFont;
-                    start.Font = sharpValue.Font = dimValue.Font = featherValue.Font = boldFont;
+                    start.Font = dimValue.Font = featherValue.Font = boldFont;
                     currentScale = scale;
                     if (old != null) { old.Dispose(); oldTitle.Dispose(); oldBold.Dispose(); }
                 }
@@ -284,11 +276,8 @@ namespace FollowLens
             zoom.Value = (decimal)s.Zoom;
             dim.Value = s.Dim;
             feather.Value = s.Feather;
-            sharpness.Value = s.Sharpness;
             animate.Checked = s.Animate;
-            recording.Checked = s.Recording;
-            mouse.SelectedIndex = s.MouseButton;
-            consume.Checked = s.ConsumeMouse;
+            hold.Checked = s.HoldToShow;
             wheel.Checked = s.WheelAdjust;
             try
             {
@@ -309,15 +298,16 @@ namespace FollowLens
         }
         private void UpdateEnabled()
         {
-            if (loading || recording == null) return;
+            if (loading || rendererLabel == null) return;
             for (int i = 0; i < modes.Length; i++)
             {
                 bool selected = modes[i].Checked;
                 modes[i].ForeColor = selected ? Accent : Muted;
+                modes[i].BackColor = selected ? Color.FromArgb(226, 248, 242) : Color.White;
+                modes[i].FlatAppearance.CheckedBackColor = selected ? Color.FromArgb(226, 248, 242) : Color.White;
                 modes[i].FlatAppearance.BorderColor = selected ? Accent : Rule;
             }
-            summary.Text = recording.Checked && Mode != 0
-                ? "使用 Windows 放大组件，保留柔和圆环，方便录屏。" : Descriptions[Mode];
+            summary.Text = Descriptions[Mode];
             bool circle = shape.SelectedIndex == 0;
             widthLabel.Text = circle ? "直径 (px)" : "宽度 (px)";
             height.Visible = height.Enabled = !circle;
@@ -327,15 +317,12 @@ namespace FollowLens
             circleHeight.Text = width.Value.ToString("0");
             zoom.Enabled = zoomLabel.Enabled = Mode != 0;
             dim.Enabled = dimLabel.Enabled = dimValue.Enabled = Mode != 1;
-            sharpness.Enabled = sharpLabel.Enabled = sharpValue.Enabled = Mode != 0 && !recording.Checked;
-            consume.Enabled = mouse.SelectedIndex > 0;
             UpdateReadings();
         }
         private void UpdateReadings()
         {
             if (loading) return;
             dimValue.Text = dim.Enabled ? dim.Value + "%" : "—";
-            sharpValue.Text = !sharpness.Enabled ? "—" : sharpness.Value == 0 ? "关闭" : sharpness.Value + "%";
             featherValue.Text = feather.Value == 0 ? "关闭" : feather.Value + " px";
         }
         private void Notice(string text, bool warning)
@@ -343,11 +330,23 @@ namespace FollowLens
             status.ForeColor = warning ? Color.FromArgb(163, 68, 15) : Muted;
             status.Text = text;
         }
+        private string ShortcutHint()
+        {
+            Settings s = app.Current;
+            string keys = Settings.KeyName(s.Modifiers, s.Key);
+            return s.HoldToShow ? "按住 " + keys + " 显示，松开即关闭效果。" :
+                keys + " 切换效果，设置窗口会保持打开。";
+        }
         public void RefreshStatus()
         {
             bool conflict = app.ShortcutStatus.Contains("冲突");
             Notice(conflict ? app.ShortcutStatus :
-                (app.Active ? "效果已开启" : "效果已关闭") + "   ·   关闭窗口后常驻托盘，双击托盘图标可返回设置。", conflict);
+                (app.Active ? "效果已开启" : "效果已关闭") + "   ·   " + ShortcutHint(), conflict);
+        }
+        public void UpdateWheelValues(Settings s, bool resized, bool zoomed)
+        {
+            if (resized) { width.Value = s.Width; height.Value = s.Height; }
+            if (zoomed) zoom.Value = (decimal)s.Zoom;
         }
         private void CaptureShortcut(object sender, KeyEventArgs e)
         {
@@ -379,11 +378,8 @@ namespace FollowLens
             s.Zoom = (float)zoom.Value;
             s.Dim = dim.Value;
             s.Feather = feather.Value;
-            s.Sharpness = sharpness.Value;
             s.Animate = animate.Checked;
-            s.Recording = recording.Checked;
-            s.MouseButton = mouse.SelectedIndex;
-            s.ConsumeMouse = consume.Checked;
+            s.HoldToShow = hold.Checked;
             s.WheelAdjust = wheel.Checked;
             s.Modifiers = modifiers;
             s.Key = key;

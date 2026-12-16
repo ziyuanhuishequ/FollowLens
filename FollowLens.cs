@@ -15,18 +15,18 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("便携式鼠标跟随聚焦与局部放大工具")]
 [assembly: System.Reflection.AssemblyCompany("FollowLens")]
 [assembly: System.Reflection.AssemblyProduct("随鼠聚焦")]
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.0.0")]
 
 namespace FollowLens
 {
     internal static class Native
     {
-        internal const int WM_HOTKEY = 0x0312, WM_APP_TOGGLE = 0x8001, WM_APP_SHOW = 0x8002;
+        internal const int WM_HOTKEY = 0x0312, WM_APP_SHOW = 0x8002;
         internal const int WM_APP_WHEEL = 0x8003, WM_APP_ADJUST = 0x8004, WM_APP_MOUSE_FAILED = 0x8005;
         internal const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80;
         internal const int WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
-        internal const int WH_MOUSE_LL = 14, WM_XBUTTONDOWN = 0x20B, WM_XBUTTONUP = 0x20C;
+        internal const int WH_MOUSE_LL = 14;
         internal const int WM_MOUSEWHEEL = 0x20A;
         internal static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         internal delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
@@ -120,13 +120,13 @@ namespace FollowLens
 
     internal sealed class Settings
     {
-        public int Mode = 2, Shape = 0, Width = 360, Height = 240, Dim = 63, MouseButton = 1;
+        public int Mode = 2, Shape = 0, Width = 360, Height = 240, Dim = 63;
         public int Feather = 24, Sharpness = 45;
         public RimStyle Rim = RimStyle.Presets[0];
-        public bool Animate = true, Recording = false;
+        public bool Animate = true;
         public float Zoom = 1.35f;
         public uint Modifiers = 2, Key = (uint)Keys.Q;
-        public bool ConsumeMouse = true, WheelAdjust = true;
+        public bool HoldToShow, WheelAdjust = true;
         public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData), "FollowLens", "FollowLens.ini");
         public static Settings Load(string current, string legacy)
@@ -158,16 +158,14 @@ namespace FollowLens
                     case "Feather": s.Feather = Clamp(n, 0, 64); break;
                     case "Sharpness": s.Sharpness = Clamp(n, 0, 100); break;
                     case "Animate": s.Animate = n != 0; break;
-                    case "Recording": s.Recording = n != 0; break;
+                    case "HoldToShow": s.HoldToShow = n != 0; break;
                     case "Mode": s.Mode = Clamp(n, 0, 2); break;
                     case "Shape": s.Shape = Clamp(n, 0, 3); break;
                     case "Width": s.Width = Clamp(n, 100, 1600); break;
                     case "Height": s.Height = Clamp(n, 100, 1200); break;
                     case "Dim": s.Dim = Clamp(n, 10, 90); break;
-                    case "MouseButton": s.MouseButton = Clamp(n, 0, 2); break;
                     case "Modifiers": s.Modifiers = (uint)(n & 7); break;
                     case "Key": if (ValidKey((uint)n)) s.Key = (uint)n; break;
-                    case "ConsumeMouse": s.ConsumeMouse = n != 0; break;
                     case "WheelAdjust": s.WheelAdjust = n != 0; break;
                 }
             }
@@ -177,10 +175,10 @@ namespace FollowLens
         public static bool ValidKey(uint key) { return key >= 0x20 && key <= 0xFE && key != 0x5B && key != 0x5C; }
         public void Write(string path)
         {
-            string data = "# 随鼠聚焦 1.4 设置\r\nMode=" + Mode + "\r\nShape=" + Shape + "\r\nWidth=" + Width + "\r\nHeight=" + Height +
-                "\r\nZoom=" + Zoom.ToString("0.00", CultureInfo.InvariantCulture) + "\r\nDim=" + Dim + "\r\nMouseButton=" + MouseButton +
-                "\r\nFeather=" + Feather + "\r\nSharpness=" + Sharpness + "\r\nAnimate=" + (Animate ? "1" : "0") + "\r\nRecording=" + (Recording ? "1" : "0") +
-                "\r\nModifiers=" + Modifiers + "\r\nKey=" + Key + "\r\nConsumeMouse=" + (ConsumeMouse ? "1" : "0") + "\r\nWheelAdjust=" + (WheelAdjust ? "1" : "0") + "\r\n";
+            string data = "# 随鼠聚焦 1.6 设置\r\nMode=" + Mode + "\r\nShape=" + Shape + "\r\nWidth=" + Width + "\r\nHeight=" + Height +
+                "\r\nZoom=" + Zoom.ToString("0.00", CultureInfo.InvariantCulture) + "\r\nDim=" + Dim +
+                "\r\nFeather=" + Feather + "\r\nSharpness=" + Sharpness + "\r\nAnimate=" + (Animate ? "1" : "0") +
+                "\r\nHoldToShow=" + (HoldToShow ? "1" : "0") + "\r\nModifiers=" + Modifiers + "\r\nKey=" + Key + "\r\nWheelAdjust=" + (WheelAdjust ? "1" : "0") + "\r\n";
             data += "LineColor=#" + Rim.Line.ToString("X6") + "\r\nGlowColor=#" + Rim.Halo.ToString("X6") +
                 "\r\nLineWidth=" + Rim.Width + "\r\nLineOpacity=" + Rim.Opacity + "\r\nGlowRadius=" + Rim.Radius +
                 "\r\nGlowStrength=" + Rim.Strength + "\r\nNeon=" + Rim.Neon + "\r\n";
@@ -203,11 +201,10 @@ namespace FollowLens
     {
         public event Action<int> MessageReceived;
         public event Action<int, bool> WheelReceived;
-        public MessageWindow() { CreateHandle(new CreateParams { Caption = "FollowLens.Control.1.4", Parent = IntPtr.Zero, Style = 0 }); }
+        public MessageWindow() { CreateHandle(new CreateParams { Caption = "FollowLens.Control.1.6", Parent = IntPtr.Zero, Style = 0 }); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == Native.WM_HOTKEY && MessageReceived != null) MessageReceived(m.WParam.ToInt32());
-            if (m.Msg == Native.WM_APP_TOGGLE && MessageReceived != null) MessageReceived(1);
             if (m.Msg == Native.WM_APP_SHOW && MessageReceived != null) MessageReceived(9);
             if (m.Msg == Native.WM_APP_ADJUST && MessageReceived != null) MessageReceived(10);
             if (m.Msg == Native.WM_APP_MOUSE_FAILED && MessageReceived != null) MessageReceived(11);
@@ -237,13 +234,12 @@ namespace FollowLens
         [DllImport("user32.dll")] private static extern bool PeekMessageW(
             out MSG msg, IntPtr window, uint first, uint last, uint remove);
         private const uint AllInput = 0x04ff, InputAvailable = 4, Remove = 1, Quit = 0x12;
-        private const int ButtonMask = 3, Consume = 4, Wheel = 8;
+        private const int Wheel = 1;
         private readonly IntPtr target;
         private readonly Thread thread;
         private readonly ManualResetEvent shutdown = new ManualResetEvent(false);
         private volatile int options;
         private volatile bool stopping;
-        private int swallowedButtons; // Only accessed on the pump thread.
 
         public MouseInput(IntPtr target, Settings settings)
         {
@@ -255,7 +251,7 @@ namespace FollowLens
         public void Configure(Settings s, bool active)
         {
             // Publish the entire binding in one write. The callback never touches UI objects.
-            options = s.MouseButton | (s.ConsumeMouse ? Consume : 0) | (active && s.WheelAdjust ? Wheel : 0);
+            options = active && s.WheelAdjust ? Wheel : 0;
         }
         private void Pump()
         {
@@ -286,23 +282,7 @@ namespace FollowLens
             if (code == 0 && !stopping)
             {
                 int message = w.ToInt32();
-                if (message == Native.WM_XBUTTONDOWN || message == Native.WM_XBUTTONUP)
-                {
-                    int button = (int)(((Native.MOUSE*)l)->MouseData >> 16);
-                    int binding = options;
-                    if (message == Native.WM_XBUTTONUP && (swallowedButtons & button) != 0)
-                    {
-                        swallowedButtons &= ~button;
-                        return new IntPtr(1);
-                    }
-                    if (message == Native.WM_XBUTTONDOWN && button != 0 && button == (binding & ButtonMask) &&
-                        Native.PostMessage(target, Native.WM_APP_TOGGLE, IntPtr.Zero, IntPtr.Zero) && (binding & Consume) != 0)
-                    {
-                        swallowedButtons |= button;
-                        return new IntPtr(1);
-                    }
-                }
-                else if (message == Native.WM_MOUSEWHEEL && (options & Wheel) != 0 &&
+                if (message == Native.WM_MOUSEWHEEL && (options & Wheel) != 0 &&
                     (Native.GetAsyncKeyState((int)Keys.ControlKey) & 0x8000) != 0)
                 {
                     int delta = unchecked((short)(((Native.MOUSE*)l)->MouseData >> 16));
@@ -347,7 +327,7 @@ namespace FollowLens
 
     internal sealed class AppContext : ApplicationContext
     {
-        internal const string ShowSignalName = "Local\\FollowLens.ShowSettings.1.4";
+        internal const string ShowSignalName = "Local\\FollowLens.ShowSettings.1.6";
         private readonly MessageWindow window = new MessageWindow();
         private readonly EventWaitHandle showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
         private readonly System.Windows.Forms.Timer showSignalTimer = new System.Windows.Forms.Timer();
@@ -356,6 +336,8 @@ namespace FollowLens
         private Settings settings;
         private SettingsForm form;
         private readonly MouseInput mouse;
+        private readonly System.Windows.Forms.Timer holdTimer = new System.Windows.Forms.Timer();
+        private static readonly Func<uint, bool> KeyDown = KeyIsDown;
         private bool hotkeyReady, closing, pendingWheel;
         private int sizeDelta, zoomDelta;
         private ToolStripMenuItem toggleItem;
@@ -375,18 +357,23 @@ namespace FollowLens
             menu.Items.Add("退出", null, delegate { ExitThread(); });
             tray.ContextMenuStrip = menu; tray.DoubleClick += delegate { ShowSettings(); }; tray.Visible = true;
             engine.Notice += Warn;
-            engine.Stopped += delegate { Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); };
-            engine.Error += delegate(string message) { Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); MessageBox.Show(message, "随鼠聚焦", MessageBoxButtons.OK, MessageBoxIcon.Warning); };
+            engine.Stopped += delegate { holdTimer.Stop(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); };
+            engine.Error += delegate(string message) { holdTimer.Stop(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); MessageBox.Show(message, "随鼠聚焦", MessageBoxButtons.OK, MessageBoxIcon.Warning); };
             window.MessageReceived += delegate(int id)
             {
                 if (closing) return;
-                if (id == 1) Toggle();
+                if (id == 1) HotkeyPressed();
                 else if (id == 2) Stop();
                 else if (id == 9) ShowSettings();
                 else if (id == 10) AdjustWheel();
-                else if (id == 11) Warn("未能启用鼠标侧键与滚轮监听。键盘快捷键与托盘开关仍可使用。");
+                else if (id == 11) Warn("未能启用 Ctrl + 滚轮快捷调整。键盘快捷键与托盘开关仍可使用。");
             };
             window.WheelReceived += QueueWheel;
+            holdTimer.Interval = 10;
+            holdTimer.Tick += delegate
+            {
+                if (!ShortcutIsDown(settings)) Stop();
+            };
             showSignalTimer.Interval = 250;
             showSignalTimer.Tick += delegate
             {
@@ -430,11 +417,43 @@ namespace FollowLens
                 else Stop();
                 return;
             }
-            if (form != null && form.Visible) { if (!form.ApplyPending()) return; form.Hide(); }
+            // A shortcut toggle must leave an already-open settings window visible.
+            // The explicit "保存并开启" button owns the separate hide behavior.
+            if (form != null && form.Visible && !form.ApplyPending()) return;
             if (engine.Start(settings)) Native.RegisterHotKey(window.Handle, 2, 0x4000, (uint)Keys.Escape);
             UpdateStatus();
         }
-        private void Stop() { engine.FadeOut(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); }
+        private void HotkeyPressed()
+        {
+            if (settings.HoldToShow) ShowWhileHeld();
+            else Toggle();
+        }
+        private static bool KeyIsDown(uint key) { return (Native.GetAsyncKeyState((int)key) & 0x8000) != 0; }
+        private static bool ShortcutIsDown(Settings value)
+        {
+            return ShortcutKeysAreDown(value, KeyDown);
+        }
+        internal static bool ShortcutKeysAreDown(Settings value, Func<uint, bool> isDown)
+        {
+            if (!isDown(value.Key)) return false;
+            return ((value.Modifiers & 2) == 0 || isDown((uint)Keys.ControlKey)) &&
+                ((value.Modifiers & 1) == 0 || isDown((uint)Keys.Menu)) &&
+                ((value.Modifiers & 4) == 0 || isDown((uint)Keys.ShiftKey));
+        }
+        private void ShowWhileHeld()
+        {
+            if (closing || (form != null && form.EditingStyle) || !ShortcutIsDown(settings)) return;
+            if (form != null && form.Visible && !form.ApplyPending()) return;
+            if (!engine.Active)
+            {
+                if (!engine.Start(settings)) return;
+                Native.RegisterHotKey(window.Handle, 2, 0x4000, (uint)Keys.Escape);
+            }
+            else if (engine.FadingOut) engine.FadeIn();
+            holdTimer.Start();
+            UpdateStatus();
+        }
+        private void Stop() { holdTimer.Stop(); engine.FadeOut(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus(); }
         private void UpdateStatus()
         {
             if (closing) return;
@@ -447,7 +466,7 @@ namespace FollowLens
         public void ShowSettings()
         {
             if (form != null && form.EditingStyle) return;
-            engine.Stop(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus();
+            holdTimer.Stop(); engine.Stop(); Native.UnregisterHotKey(window.Handle, 2); UpdateStatus();
             if (form == null || form.IsDisposed) form = new SettingsForm(this);
             form.LoadCurrent(); form.Show(); form.WindowState = FormWindowState.Normal; form.Activate();
         }
@@ -469,6 +488,7 @@ namespace FollowLens
             settings.Zoom = Math.Max(1, Math.Min(5, settings.Zoom + zoom * .25f));
             settings.Width = Settings.Clamp(settings.Width + resize * 20, 100, 1600);
             settings.Height = Settings.Clamp(settings.Height + resize * 20, 100, 1200);
+            if (form != null && form.Visible) form.UpdateWheelValues(settings, resize != 0, zoom != 0);
             engine.Reconfigure(settings); saveTimer.Stop(); saveTimer.Start();
         }
         protected override void ExitThreadCore()
@@ -484,6 +504,7 @@ namespace FollowLens
             if (closing) return; closing = true;
             if (mouse != null) mouse.Dispose();
             saveTimer.Stop(); saveTimer.Dispose();
+            holdTimer.Stop(); holdTimer.Dispose();
             showSignalTimer.Stop(); showSignalTimer.Dispose();
             showSignal.Dispose();
             try { settings.Write(Settings.FilePath); } catch { }
@@ -503,13 +524,13 @@ namespace FollowLens
         }
         public static void Show()
         {
-            using (var window = new Form { Text = "随鼠聚焦 1.4 · GNU GPL v3", StartPosition = FormStartPosition.CenterScreen,
+            using (var window = new Form { Text = "随鼠聚焦 1.6 · GNU GPL v3", StartPosition = FormStartPosition.CenterScreen,
                 Width = 740, Height = 560 })
             using (var font = new Font(FontFamily.GenericMonospace, 10))
             {
                 window.Controls.Add(new TextBox { Dock = DockStyle.Fill, Font = font, Multiline = true, ReadOnly = true,
                     ScrollBars = ScrollBars.Both, WordWrap = false, BackColor = Color.White, MaxLength = 0,
-                    Text = "FollowLens 1.4  |  Copyright (C) 2026 FollowLens contributors\r\n" +
+                    Text = "FollowLens 1.6  |  Copyright (C) 2026 FollowLens contributors\r\n" +
                         "GPL-3.0-only  |  This program comes with ABSOLUTELY NO WARRANTY.\r\n\r\n" +
                         Read().Replace("\r\n", "\n").Replace("\n", "\r\n") });
                 window.ShowDialog();
@@ -527,14 +548,16 @@ namespace FollowLens
             if (legacy == IntPtr.Zero) legacy = Native.FindWindow(null, "FollowLens.Control.1.2");
             bool trayOnly = Array.IndexOf(args, "--tray") >= 0;
             if (legacy == IntPtr.Zero) legacy = Native.FindWindow(null, "FollowLens.Control.1.3");
+            if (legacy == IntPtr.Zero) legacy = Native.FindWindow(null, "FollowLens.Control.1.4");
+            if (legacy == IntPtr.Zero) legacy = Native.FindWindow(null, "FollowLens.Control.1.5");
             if (legacy != IntPtr.Zero && trayOnly) return 2;
             if (legacy != IntPtr.Zero)
             {
-                MessageBox.Show("检测到仍在运行的旧版随鼠聚焦。请先从旧版托盘菜单选择“退出”，再启动新版，避免两个版本同时接收鼠标侧键。", "请先退出旧版", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("检测到仍在运行的旧版随鼠聚焦。请先从旧版托盘菜单选择“退出”，再启动新版，避免多个版本同时运行。", "请先退出旧版", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 2;
             }
             bool first;
-            using (Mutex mutex = new Mutex(true, "Local\\FollowLens.Portable.1.4", out first))
+            using (Mutex mutex = new Mutex(true, "Local\\FollowLens.Portable.1.6", out first))
             {
                 if (!first)
                 {

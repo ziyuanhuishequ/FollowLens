@@ -1,12 +1,288 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>随鼠聚焦 · FollowLens | 1.4 发布说明</title><link rel="stylesheet" href="site.css"><body><header><a class="brand" href="index.html"><span class="lens"></span>FollowLens</a><nav><a href="index.html#features">功能演示</a><a href="release.html">版本发布 ↗</a></nav></header><main><section class="hero"><div><small>RELEASE　/　V1.4.0</small><h1>随鼠聚焦 1.4</h1><p>一个 EXE，双击运行。支持登录后自动进入托盘，下次演示只要按一下鼠标侧键。</p><a class="btn" id="download" href="FollowLens.exe" download>下载 FollowLens.exe　↓</a><br><span class="minor">Windows 10 / 11 x64　·　.NET Framework 4.8<br>97,792 字节　·　无需安装</span></div><img src="images/follow.webp" alt="随鼠聚焦跟随示例"></section>
-<section><small>更新说明</small><h2>从旧版升级</h2><ol><li>从系统托盘退出旧版。若要沿用设置，第一次运行时将新版放在旧版 FollowLens.ini 旁，保存一次。</li><li>把 EXE 放到固定位置，按需勾选「开机启动」并保存。默认关闭。移动文件前先取消勾选，移动后可重新开启。</li><li>点击「保存并开启」，按 Esc 关闭效果。双击托盘图标返回设置。若录屏看不到效果，勾选录屏兼容模式，此时锐化会关闭。</li></ol><img class="wide" src="images/modes.png" alt="三种功能演示"></section><section><small>SHA-256</small><h2>验证下载文件</h2><p>在下载目录打开 PowerShell，运行 <code>Get-FileHash .&#92;FollowLens.exe</code> 并核对结果。</p><code class="sum">9F69B89AEE43C809B954F22307214CD919B753B8512155B776661F834282451B</code></section>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>随鼠聚焦 · FollowLens | 1.6 下载与发布说明</title>
+<meta name="description" content="下载随鼠聚焦 FollowLens 1.6 单文件版：97 KiB，Windows 10 / 11 x64，免安装，.NET Framework 4.8，GPL-3.0 开源。含更新内容、升级步骤与 SHA-256 校验值。">
+<meta name="theme-color" content="#06161e">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="8.6" stroke="currentColor" stroke-width="2.6"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/><path d="M20.6 20.6 27.5 27.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      FollowLens
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="index.html#features">功能</a>
+      <a href="index.html#demo">演示</a>
+      <a href="index.html#examples">实例</a>
+      <a href="index.html#styles">光效</a>
+      <a class="active" href="release.html">下载</a>
+    </nav>
+    <div class="header-actions">
+      <a class="gh-link" href="https://github.com/ziyuanhuishequ/FollowLens" target="_blank" rel="noopener" aria-label="在 GitHub 查看源码">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.7.5.6 5.6.6 11.9c0 5 3.3 9.3 7.8 10.8.6.1.8-.2.8-.6v-2c-3.2.7-3.8-1.4-3.8-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.7 1.2 3.3.9.1-.7.4-1.2.7-1.5-2.5-.3-5.2-1.3-5.2-5.6 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.2a10.8 10.8 0 0 1 5.6 0c2.2-1.5 3.1-1.2 3.1-1.2.6 1.6.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.7 5.3-5.2 5.6.4.4.8 1.1.8 2.2v3.2c0 .4.2.7.8.6 4.6-1.5 7.8-5.8 7.8-10.8C23.4 5.6 18.3.5 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn btn-primary btn-sm" href="#download-file">立即下载</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section class="release-hero">
+  <div class="wrap">
+    <div>
+      <a class="crumb" href="index.html"><span aria-hidden="true">←</span> 返回软件介绍</a>
+      <span class="pill"><i></i>LATEST RELEASE · v1.6.0</span>
+      <h1>随鼠聚焦 1.6</h1>
+      <p class="hero-lead">一个 EXE，双击运行。局部放大改用 Windows 原生缩放，录屏中也能直接看到；按 <kbd>Ctrl</kbd> + <kbd>Q</kbd> 切换效果时设置界面保持打开，边调参数边预览。</p>
+      <div class="download-row">
+        <a class="btn btn-primary btn-xl" id="download" href="https://github.com/ziyuanhuishequ/FollowLens/releases/download/v1.6.0/FollowLens.exe" download>下载 FollowLens.exe <span aria-hidden="true">↓</span></a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/ziyuanhuishequ/FollowLens/releases/tag/v1.6.0" target="_blank" rel="noopener">GitHub 发布页 <span aria-hidden="true">↗</span></a>
+      </div>
+      <ul class="release-meta">
+        <li>97 KiB</li>
+        <li>99,328 字节</li>
+        <li>Windows 10 / 11 x64</li>
+        <li>.NET Framework 4.8</li>
+        <li>GPL-3.0-only</li>
+      </ul>
+    </div>
+    <div class="file-card">
+      <div class="file-head">
+        <div class="file-icon" aria-hidden="true">EXE</div>
+        <div><b>FollowLens.exe</b><span>单文件版 · 免安装 · x64</span></div>
+      </div>
+      <div class="file-rows">
+        <div class="file-row"><span>版本</span><b>v1.6.0</b></div>
+        <div class="file-row"><span>大小</span><b>99,328 字节 · 97 KiB</b></div>
+        <div class="file-row"><span>平台</span><b>Windows 10 / 11 x64</b></div>
+        <div class="file-row"><span>运行时</span><b>.NET Framework 4.8</b></div>
+        <div class="file-row"><span>许可</span><b>GPL-3.0-only</b></div>
+        <div class="file-row"><span>SHA-256</span><b class="hash-mini">1A10DC16…96CD43</b></div>
+      </div>
+      <p class="file-note">未做数字签名，Windows 可能提示「未知发布者」；点击「更多信息 → 仍要运行」即可。下载后可用下方 SHA-256 校验文件完整性。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="whats-new">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">更新内容</span>
+      <h2>1.6 改了什么</h2>
+      <p>这一版把放大交给 Windows 原生缩放组件，并重新整理了设置与光效窗口的布局和配色。</p>
+    </div>
+    <div class="highlights">
+      <article class="highlight reveal">
+        <span class="highlight-no">01</span>
+        <div>
+          <h3>原生缩放，录屏可见</h3>
+          <p>局部放大改用 Windows 原生缩放合成，降低屏幕采样延迟，录屏画面直接包含放大效果。缩放锐度由 Windows 系统处理。</p>
+        </div>
+      </article>
+      <article class="highlight reveal">
+        <span class="highlight-no">02</span>
+        <div>
+          <h3>设置窗口保持打开</h3>
+          <p>按 Ctrl + Q 开关效果时，设置主界面不再自动隐藏，方便边调参数边预览；点击「保存并开启」仍会收起窗口。</p>
+        </div>
+      </article>
+      <article class="highlight reveal">
+        <span class="highlight-no">03</span>
+        <div>
+          <h3>界面回归深蓝与青绿</h3>
+          <p>设置和光效窗口恢复深蓝、青绿与白底，去掉卡片底色并收紧间距。快捷键提示跟随按键与长按设置实时更新。</p>
+        </div>
+      </article>
+      <article class="highlight reveal">
+        <span class="highlight-no">04</span>
+        <div>
+          <h3>更干净的设置项</h3>
+          <p>主窗口同步显示滚轮调节后的尺寸与倍率。移除录屏兼容模式开关，旧设置文件中的兼容模式字段会自动忽略。</p>
+        </div>
+      </article>
+    </div>
+    <div class="notice reveal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 9.5v4.5M12 16.8h.01"/></svg>
+      <div><b>远程桌面或受保护画面可能限制放大组件。</b>如果局部放大没有出现，请切换到「聚焦遮罩」模式作为替代；按住快捷键显示与所有光效均不受影响。</div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="upgrade">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">从旧版升级</span>
+      <h2>三步完成升级</h2>
+      <p>从 1.4 或 1.5 升级时，可以保留原有设置与开机启动习惯。</p>
+    </div>
+    <ol class="steps reveal" style="max-width:820px">
+      <li><div><b>退出旧版并放置新版</b><span>先从系统托盘退出旧版。若要沿用设置，第一次运行时把新版放在旧版 FollowLens.ini 旁并保存一次，旧文件会保留原样。</span></div></li>
+      <li><div><b>固定位置并设置开机启动</b><span>把 EXE 放到固定文件夹，按需勾选「开机启动」并保存。该项默认关闭，仅对当前用户生效；移动文件前先取消勾选，移动后可重新开启。</span></div></li>
+      <li><div><b>保存并开启</b><span>点击「保存并开启」，按 <kbd>Esc</kbd> 关闭效果。按住模式可在设置里启用，松开任一组合键成员后自动收起；开关效果时设置窗口保持打开。</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="download-file">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">验证下载</span>
+      <h2>校验文件完整性</h2>
+      <p>下载完成后核对 SHA-256，确认文件与发布版本一致。</p>
+    </div>
+    <div class="verify-grid">
+      <div class="checksum-card reveal">
+        <small>SHA-256 · FollowLens.exe · v1.6.0</small>
+        <div class="hash-box">
+          <code id="sha">1A10DC16D5BF349CFDC67A95E48858DF<wbr>643E5F9B38DB86AC09A148447C96CD43</code>
+          <button class="copy-btn" type="button" data-copy="sha">复制</button>
+        </div>
+        <p>在下载目录打开 PowerShell，运行下面的命令并核对结果：</p>
+        <pre><code>Get-FileHash .\FollowLens.exe -Algorithm SHA256</code></pre>
+        <p>两处哈希一致即表示文件完整。也可以下载校验文件留档：<br><a href="https://github.com/ziyuanhuishequ/FollowLens/releases/download/v1.6.0/FollowLens.exe.sha256" target="_blank" rel="noopener">FollowLens.exe.sha256 ↗</a></p>
+      </div>
+      <div class="verify-side">
+        <div class="side-card reveal">
+          <h3>运行要求</h3>
+          <ul class="ticks" style="gap:8px">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-opacity=".35"/><path d="m8 12.4 2.7 2.7L16 9.6"/></svg><span>Windows 10 / 11 x64</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-opacity=".35"/><path d="m8 12.4 2.7 2.7L16 9.6"/></svg><span>.NET Framework 4.8（系统自带）</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2" stroke-opacity=".35"/><path d="m8 12.4 2.7 2.7L16 9.6"/></svg><span>普通用户权限即可运行，无需联网</span></li>
+          </ul>
+        </div>
+        <div class="side-card reveal">
+          <h3>文件放在哪里</h3>
+          <p style="margin:0;color:var(--muted);font-size:14px;line-height:1.85">程序本体只有 <b>FollowLens.exe</b> 一个文件，图标、光效渲染器与 GPL 全文都已内嵌。设置保存在 <code>%LOCALAPPDATA%\FollowLens\FollowLens.ini</code>，更换 EXE 位置不会丢失。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="history">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">版本历史</span>
+      <h2>从 1.4 到 1.6</h2>
+    </div>
+    <ol class="timeline reveal">
+      <li class="tl-item current">
+        <div class="tl-head"><h3>随鼠聚焦 1.6</h3><span class="ver">v1.6.0</span><span class="cur">当前版本</span></div>
+        <p>局部放大改用 Windows 原生缩放，录屏可见；Ctrl + Q 开关效果时设置窗口保持打开；设置与光效窗口回归深蓝青绿；主窗口同步显示滚轮调节后的尺寸与倍率。</p>
+        <a href="release-1.6.md">查看 1.6 发布说明</a>
+      </li>
+      <li class="tl-item">
+        <div class="tl-head"><h3>随鼠聚焦 1.5</h3><span class="ver">v1.5</span></div>
+        <p>新增可选的按住显示模式；移除鼠标侧键快捷方式，不再接管侧键操作；修复录屏兼容模式启动时的显示顺序。</p>
+        <a href="https://github.com/ziyuanhuishequ/FollowLens/blob/main/docs/release-1.5.md" target="_blank" rel="noopener">查看 1.5 说明 ↗</a>
+      </li>
+      <li class="tl-item">
+        <div class="tl-head"><h3>随鼠聚焦 1.4</h3><span class="ver">v1.4.0</span></div>
+        <p>改为单文件分发，图标与 GPL 第 3 版全文内嵌；新增可选开机启动与旧版设置迁移；设置改存到 LocalAppData。</p>
+        <a href="https://github.com/ziyuanhuishequ/FollowLens/blob/main/docs/release-1.4.md" target="_blank" rel="noopener">查看 1.4 说明 ↗</a>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta-band reveal">
+    <div>
+      <h2>想看它跟随指针的样子？</h2>
+      <p>回到介绍页查看实时动画、六套光效预设与更多场景实例。</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-ghost btn-lg" href="index.html">查看图文演示 <span aria-hidden="true">→</span></a>
+      <a class="btn btn-primary btn-lg" href="https://github.com/ziyuanhuishequ/FollowLens" target="_blank" rel="noopener">GitHub 源码 <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="index.html">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="8.6" stroke="currentColor" stroke-width="2.6"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/><path d="M20.6 20.6 27.5 27.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          FollowLens
+        </a>
+        <p>随鼠聚焦 · 鼠标指到哪里，就放大哪里。一个 97 KiB 的 Windows 单文件小工具，聚焦与放大只需按下 Ctrl + Q。</p>
+      </div>
+      <div class="foot-col">
+        <h4>本页</h4>
+        <a href="#whats-new">更新内容</a>
+        <a href="#upgrade">从旧版升级</a>
+        <a href="#download-file">验证下载</a>
+        <a href="#history">版本历史</a>
+      </div>
+      <div class="foot-col">
+        <h4>资源</h4>
+        <a href="index.html">软件介绍</a>
+        <a href="release-1.6.md">1.6 更新说明</a>
+        <a href="https://github.com/ziyuanhuishequ/FollowLens" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL v3 ↗</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Copyright © 2026 FollowLens contributors · 按 GNU GPL v3 授权，不提供担保。</span>
+      <span>Windows 10 / 11 x64 · 97 KiB · 单文件免安装</span>
+    </div>
+  </div>
+</footer>
+
 <script>
-const link=document.getElementById('download')
-if(location.hostname.endsWith('.github.io')){
- const owner=location.hostname.split('.')[0]
- const repo=location.pathname.split('/')[1]
- link.href='https://github.com/'+owner+'/'+repo+'/releases/download/v1.4.0/FollowLens.exe'
-}else if(location.protocol==='file:' && location.pathname.includes('/docs/')){
- link.href='../dist/FollowLens.exe'
-}
-</script></main><footer><span>随鼠聚焦　·　Windows x64</span><a href="https://www.gnu.org/licenses/gpl-3.0.html">开源许可　GPL v3 ↗</a></footer></body></html>
+(function(){
+  var reveal=document.querySelectorAll('.reveal');
+  if(!('IntersectionObserver' in window)){
+    for(var i=0;i<reveal.length;i++)reveal[i].classList.add('in');
+  }else{
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});
+    },{threshold:.12,rootMargin:'0px 0px -40px 0px'});
+    for(var j=0;j<reveal.length;j++)io.observe(reveal[j]);
+  }
+
+  var link=document.getElementById('download');
+  if(link && location.protocol==='file:' && location.pathname.replace(/\\/g,'/').indexOf('/docs/')!==-1){
+    link.href='../dist/FollowLens.exe';
+  }
+
+  function fallbackCopy(text){
+    var ta=document.createElement('textarea');
+    ta.value=text;ta.setAttribute('readonly','');
+    ta.style.position='fixed';ta.style.top='-1000px';
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta);
+  }
+  document.querySelectorAll('[data-copy]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var el=document.getElementById(btn.getAttribute('data-copy'));
+      if(!el)return;
+      var text=el.textContent.replace(/\s+/g,'');
+      var done=function(){
+        var old=btn.textContent;
+        btn.textContent='已复制';
+        setTimeout(function(){btn.textContent=old;},1600);
+      };
+      if(navigator.clipboard&&window.isSecureContext){
+        navigator.clipboard.writeText(text).then(done).catch(function(){fallbackCopy(text);done();});
+      }else{fallbackCopy(text);done();}
+    });
+  });
+})();
+</script>
+</body>
+</html>

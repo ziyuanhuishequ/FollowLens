@@ -149,19 +149,13 @@ namespace FollowLens
 
         private bool PrepareRenderer()
         {
-            nativeMode = settings.Mode != 0 && settings.Recording;
-            if (settings.Mode != 0 && !settings.Recording)
-            {
-                bool excluded = ExcludeOverlay();
-                if (!excluded)
-                {
-                    nativeMode = true;
-                    Say("Windows 不支持隐藏本程序的屏幕捕获，已自动启用录屏兼容模式。此模式不提供图像锐化。");
-                }
-            }
-            else SetWindowDisplayAffinity(mask.Handle, 0);
+            // Use Windows' compositor-backed magnifier for every zoom mode.
+            // This avoids sampling lag and keeps the lens visible to screen
+            // recorders without asking users to find a compatibility switch.
+            nativeMode = settings.Mode != 0;
+            SetWindowDisplayAffinity(mask.Handle, 0);
             if (nativeMode && !EnsureMagnifier())
-                throw new InvalidOperationException("Windows 放大组件无法启动。请关闭录屏兼容模式，或使用“聚焦遮罩”模式。远程桌面和受保护画面可能限制放大。");
+                throw new InvalidOperationException("Windows 放大组件无法启动。远程桌面或受保护画面可能限制放大，请切换到“聚焦遮罩”模式。");
             ConfigureSurface();
 
             if (nativeMode)
@@ -437,6 +431,9 @@ namespace FollowLens
                 if (!Native.SetWindowPos(mask.Handle, Native.HWND_TOPMOST, position.X, position.Y, size.Width, size.Height, 0x50))
                     throw new InvalidOperationException("无法显示聚焦画面。");
                 maskShown = true;
+                if (nativeMode && settings.Mode != 0 &&
+                    !Native.SetWindowPos(host.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, 0x13))
+                    throw new InvalidOperationException("无法显示放大画面。");
             }
         }
 
@@ -445,8 +442,8 @@ namespace FollowLens
         internal bool TestSetup(Settings value)
         {
             settings = value.Clone();
-            nativeMode = settings.Recording;
-            if (settings.Mode != 0 && !nativeMode && !SetWindowDisplayAffinity(mask.Handle, 0x11)) nativeMode = true;
+            nativeMode = settings.Mode != 0;
+            SetWindowDisplayAffinity(mask.Handle, 0);
             if (nativeMode && settings.Mode != 0 && !EnsureMagnifier()) return false;
             ConfigureSurface();
             return true;

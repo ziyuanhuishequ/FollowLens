@@ -16,6 +16,7 @@ namespace FollowLens
             passed = failed = 0;
             Check("user-friendly portable defaults", DefaultPreferences);
             Check("portable settings round-trip", SettingsRoundTrip);
+            Check("hold shortcut closes when any key is released", HoldShortcutState);
             Check("migrate previous settings once", Migration);
             Check("single-instance window restore signal", ShowSignalRoundTrip);
             Check("quoted login command and tray mode", delegate {
@@ -58,18 +59,34 @@ namespace FollowLens
             try
             {
                 Settings s = new Settings(); s.Mode = 2; s.Shape = 0; s.Width = 360; s.Height = 240; s.Zoom = 1.35f;
-                s.Dim = 63; s.MouseButton = 1; s.Modifiers = 2; s.Key = 81; s.Feather = 24; s.Sharpness = 45;
-                s.Animate = true; s.Recording = false;
+                s.Dim = 63; s.Modifiers = 2; s.Key = 81; s.Feather = 24; s.Sharpness = 45;
+                s.Animate = true; s.HoldToShow = true;
                 s.Rim = new RimStyle(0x0000FA,0xDEBC45,11,47,53,76,22);
                 s.Write(path);
                 Settings got = Settings.Read(path);
                 Assert(got.Rim.Same(s.Rim), "rim style changed");
                 Assert(got.Mode == 2 && got.Shape == 0 && got.Width == 360 && got.Height == 240, "lens dimensions changed");
                 Assert(Math.Abs(got.Zoom - 1.35f) < .001f && got.Dim == 63, "zoom or dim changed");
-                Assert(got.MouseButton == 1 && got.Modifiers == 2 && got.Key == 81, "shortcuts changed");
-                Assert(got.Feather == 24 && got.Sharpness == 45 && got.Animate && !got.Recording, "new render preferences changed");
+                Assert(got.Modifiers == 2 && got.Key == 81 && got.HoldToShow, "shortcuts changed");
+                Assert(got.Feather == 24 && got.Sharpness == 45 && got.Animate, "new render preferences changed");
+                string saved = File.ReadAllText(path);
+                Assert(!saved.Contains("MouseButton=") && !saved.Contains("ConsumeMouse="), "removed mouse-button settings were written");
             }
             finally { if (File.Exists(path)) File.Delete(path); if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); }
+        }
+
+        private static void HoldShortcutState()
+        {
+            Settings s = new Settings { Modifiers = 2, Key = (uint)System.Windows.Forms.Keys.Q };
+            Func<uint, bool> ctrlAndQ = delegate(uint key)
+            {
+                return key == (uint)System.Windows.Forms.Keys.ControlKey || key == (uint)System.Windows.Forms.Keys.Q;
+            };
+            Func<uint, bool> qOnly = delegate(uint key) { return key == (uint)System.Windows.Forms.Keys.Q; };
+            Func<uint, bool> ctrlOnly = delegate(uint key) { return key == (uint)System.Windows.Forms.Keys.ControlKey; };
+            Assert(AppContext.ShortcutKeysAreDown(s, ctrlAndQ), "held chord was not recognized");
+            Assert(!AppContext.ShortcutKeysAreDown(s, qOnly), "releasing the modifier did not close the chord");
+            Assert(!AppContext.ShortcutKeysAreDown(s, ctrlOnly), "releasing the main key did not close the chord");
         }
 
         private static void ShowSignalRoundTrip()
@@ -149,8 +166,8 @@ namespace FollowLens
                 "default focus should be a 360-pixel circle");
             Assert(Math.Abs(s.Zoom - 1.35f) < .001f && s.Dim == 63,
                 "default magnification or outside dimming changed");
-            Assert(s.Modifiers == 2 && s.Key == (uint)System.Windows.Forms.Keys.Q && s.MouseButton == 1,
-                "default keyboard or mouse shortcut changed");
+            Assert(s.Modifiers == 2 && s.Key == (uint)System.Windows.Forms.Keys.Q,
+                "default keyboard shortcut changed");
             Assert(s.Feather == 24 && s.Sharpness == 45 && s.Animate,
                 "default clarity or animation preference changed");
         }
