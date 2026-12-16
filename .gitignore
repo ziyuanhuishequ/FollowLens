@@ -1,0 +1,10 @@
+dist/
+*.ini
+*.tmp
+*.exe
+*.pdb
+*.user
+*.ico
+.vs/
+bin/
+obj/
