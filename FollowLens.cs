@@ -28,15 +28,6 @@ namespace FollowLens
         internal const int WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
         internal const int WH_MOUSE_LL = 14;
         internal const int WM_MOUSEWHEEL = 0x20A;
-        internal const int WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
-        internal const int WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;
-        internal const int WM_MBUTTONDOWN = 0x207, WM_MBUTTONUP = 0x208;
-        internal const int LLMHF_INJECTED = 0x01, LLMHF_LOWER_IL_INJECTED = 0x02;
-        internal const uint MOUSEEVENTF_MOVE = 0x0001, MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_LEFTUP = 0x0004;
-        internal const uint MOUSEEVENTF_RIGHTDOWN = 0x0008, MOUSEEVENTF_RIGHTUP = 0x0010;
-        internal const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020, MOUSEEVENTF_MIDDLEUP = 0x0040;
-        internal const uint MOUSEEVENTF_ABSOLUTE = 0x8000, MOUSEEVENTF_VIRTUALDESK = 0x4000;
-        internal const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
         internal static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         internal delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
         [StructLayout(LayoutKind.Sequential)] internal struct POINT { public int X, Y; }
@@ -50,14 +41,6 @@ namespace FollowLens
         [StructLayout(LayoutKind.Sequential)] internal struct MOUSE
         {
             public POINT Point; public uint MouseData, Flags, Time; public UIntPtr Extra;
-        }
-        [StructLayout(LayoutKind.Sequential)] internal struct MOUSEINPUT
-        {
-            public int X, Y; public uint MouseData, Flags, Time; public UIntPtr Extra;
-        }
-        [StructLayout(LayoutKind.Sequential)] internal struct INPUT
-        {
-            public uint Type; public MOUSEINPUT Mouse;
         }
         [StructLayout(LayoutKind.Sequential)] internal struct TRANSFORM
         {
@@ -87,8 +70,6 @@ namespace FollowLens
         [DllImport("user32.dll")] internal static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr GetModuleHandle(string module);
         [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
-        [DllImport("user32.dll", SetLastError = true)] internal static extern uint SendInput(uint count, INPUT[] inputs, int size);
-        [DllImport("user32.dll")] internal static extern int GetSystemMetrics(int index);
         [DllImport("Magnification.dll")] internal static extern bool MagInitialize();
         [DllImport("Magnification.dll")] internal static extern bool MagUninitialize();
         [DllImport("Magnification.dll")] internal static extern bool MagSetWindowSource(IntPtr hwnd, RECT rect);
@@ -135,52 +116,6 @@ namespace FollowLens
             return Line == other.Line && Halo == other.Halo && Width == other.Width && Opacity == other.Opacity &&
                 Radius == other.Radius && Strength == other.Strength && Neon == other.Neon;
         }
-    }
-
-    // The magnifier control only renders pixels; Windows routes input to the
-    // unmagnified coordinates underneath it. Map a click made inside the lens
-    // back to the source rectangle so the click lands on what the user sees.
-    internal static class LensInput
-    {
-        internal static Rectangle Bounds(Point pointer, int width, int height)
-        {
-            return new Rectangle(pointer.X - width / 2, pointer.Y - height / 2, width, height);
-        }
-
-        internal static bool Contains(int shape, Point pointer, int width, int height, Point point)
-        {
-            Rectangle bounds = Bounds(pointer, width, height);
-            if (point.X < bounds.Left || point.X > bounds.Right ||
-                point.Y < bounds.Top || point.Y > bounds.Bottom) return false;
-            if (shape > 1) return true;
-            double x = (point.X - pointer.X) * 2.0 / width;
-            double y = (point.Y - pointer.Y) * 2.0 / height;
-            return x * x + y * y <= 1.0;
-        }
-
-        internal static Point ToSource(Point pointer, Point point, int width, int height, float zoom, Rectangle desktop)
-        {
-            float z = Math.Max(1f, zoom);
-            int sw = Math.Max(1, (int)Math.Ceiling(width / z));
-            int sh = Math.Max(1, (int)Math.Ceiling(height / z));
-            int sx = Clamp(pointer.X - sw / 2, desktop.Left, Math.Max(desktop.Left, desktop.Right - sw));
-            int sy = Clamp(pointer.Y - sh / 2, desktop.Top, Math.Max(desktop.Top, desktop.Bottom - sh));
-            Rectangle lens = Bounds(pointer, width, height);
-            int x = (int)Math.Round(sx + (point.X - lens.Left) / z);
-            int y = (int)Math.Round(sy + (point.Y - lens.Top) / z);
-            return new Point(Clamp(x, desktop.Left, desktop.Right - 1), Clamp(y, desktop.Top, desktop.Bottom - 1));
-        }
-
-        internal static bool TryMap(int shape, Point pointer, Point point, int width, int height, float zoom,
-            Rectangle desktop, out Point source)
-        {
-            source = Point.Empty;
-            if (!Contains(shape, pointer, width, height, point)) return false;
-            source = ToSource(pointer, point, width, height, zoom, desktop);
-            return true;
-        }
-
-        private static int Clamp(int n, int low, int high) { return Math.Max(low, Math.Min(high, n)); }
     }
 
     internal sealed class Settings
@@ -300,32 +235,11 @@ namespace FollowLens
             out MSG msg, IntPtr window, uint first, uint last, uint remove);
         private const uint AllInput = 0x04ff, InputAvailable = 4, Remove = 1, Quit = 0x12;
         private const int Wheel = 1;
-        private const int LeftBit = 1, RightBit = 2, MiddleBit = 4;
         private readonly IntPtr target;
         private readonly Thread thread;
         private readonly ManualResetEvent shutdown = new ManualResetEvent(false);
-        private readonly Native.POINT[] downTargets = new Native.POINT[3];
         private volatile int options;
         private volatile bool stopping;
-        private volatile Binding binding;
-        private volatile int swallowedButtons;
-
-        private sealed class Binding
-        {
-            public readonly bool Redirect;
-            public readonly int Shape, Width, Height;
-            public readonly float Zoom;
-            public readonly Rectangle Desktop;
-            public Binding(Settings s, bool active)
-            {
-                Redirect = active && s.Mode != 0;
-                Shape = s.Shape;
-                Size lens = LensEngine.LensSize(s);
-                Width = lens.Width; Height = lens.Height;
-                Zoom = s.Zoom;
-                Desktop = SystemInformation.VirtualScreen;
-            }
-        }
 
         public MouseInput(IntPtr target, Settings settings)
         {
@@ -338,8 +252,6 @@ namespace FollowLens
         {
             // Publish the entire binding in one write. The callback never touches UI objects.
             options = active && s.WheelAdjust ? Wheel : 0;
-            if (!active) swallowedButtons = 0;
-            binding = new Binding(s, active);
         }
         private void Pump()
         {
@@ -370,102 +282,16 @@ namespace FollowLens
             if (code == 0 && !stopping)
             {
                 int message = w.ToInt32();
-                Native.MOUSE* data = (Native.MOUSE*)l;
-                // Events produced by the redirect below must reach the real target.
-                if ((data->Flags & (Native.LLMHF_INJECTED | Native.LLMHF_LOWER_IL_INJECTED)) == 0)
+                if (message == Native.WM_MOUSEWHEEL && (options & Wheel) != 0 &&
+                    (Native.GetAsyncKeyState((int)Keys.ControlKey) & 0x8000) != 0)
                 {
-                    if (message == Native.WM_MOUSEWHEEL && (options & Wheel) != 0 &&
-                        (Native.GetAsyncKeyState((int)Keys.ControlKey) & 0x8000) != 0)
-                    {
-                        int delta = unchecked((short)(data->MouseData >> 16));
-                        bool zoom = (Native.GetAsyncKeyState((int)Keys.ShiftKey) & 0x8000) != 0;
-                        if (Native.PostMessage(target, Native.WM_APP_WHEEL, new IntPtr(delta), new IntPtr(zoom ? 1 : 0)))
-                            return new IntPtr(1);
-                    }
-                    else
-                    {
-                        Binding current = binding;
-                        int bit = ButtonBit(message);
-                        if (current != null && current.Redirect && bit != 0)
-                        {
-                            Point pointer = new Point(data->Point.X, data->Point.Y);
-                            int index = bit == LeftBit ? 0 : bit == RightBit ? 1 : 2;
-                            Point source;
-                            if (IsButtonDown(message))
-                            {
-                                if (LensInput.TryMap(current.Shape, pointer, pointer, current.Width, current.Height,
-                                        current.Zoom, current.Desktop, out source) &&
-                                    Inject(message, source, pointer, data->MouseData))
-                                {
-                                    downTargets[index] = new Native.POINT { X = source.X, Y = source.Y };
-                                    swallowedButtons |= bit;
-                                    return new IntPtr(1);
-                                }
-                            }
-                            else if ((swallowedButtons & bit) != 0)
-                            {
-                                Native.POINT targetPoint = downTargets[index];
-                                Point release = new Point(targetPoint.X, targetPoint.Y);
-                                swallowedButtons &= ~bit;
-                                if (Inject(message, release, pointer, data->MouseData)) return new IntPtr(1);
-                            }
-                        }
-                    }
+                    int delta = unchecked((short)(((Native.MOUSE*)l)->MouseData >> 16));
+                    bool zoom = (Native.GetAsyncKeyState((int)Keys.ShiftKey) & 0x8000) != 0;
+                    if (Native.PostMessage(target, Native.WM_APP_WHEEL, new IntPtr(delta), new IntPtr(zoom ? 1 : 0)))
+                        return new IntPtr(1);
                 }
             }
             return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
-        }
-
-        private static int ButtonBit(int message)
-        {
-            if (message == Native.WM_LBUTTONDOWN || message == Native.WM_LBUTTONUP) return LeftBit;
-            if (message == Native.WM_RBUTTONDOWN || message == Native.WM_RBUTTONUP) return RightBit;
-            if (message == Native.WM_MBUTTONDOWN || message == Native.WM_MBUTTONUP) return MiddleBit;
-            return 0;
-        }
-
-        private static bool IsButtonDown(int message)
-        {
-            return message == Native.WM_LBUTTONDOWN || message == Native.WM_RBUTTONDOWN || message == Native.WM_MBUTTONDOWN;
-        }
-
-        private static Native.INPUT MoveInput(Point point)
-        {
-            int left = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN);
-            int top = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
-            int width = Math.Max(1, Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN) - 1);
-            int height = Math.Max(1, Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN) - 1);
-            return new Native.INPUT
-            {
-                Type = 0,
-                Mouse = new Native.MOUSEINPUT
-                {
-                    X = (int)Math.Round((point.X - left) * 65535.0 / width),
-                    Y = (int)Math.Round((point.Y - top) * 65535.0 / height),
-                    Flags = Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_ABSOLUTE | Native.MOUSEEVENTF_VIRTUALDESK
-                }
-            };
-        }
-
-        private static bool Inject(int message, Point target, Point restore, uint mouseData)
-        {
-            uint flags;
-            switch (message)
-            {
-                case Native.WM_LBUTTONDOWN: flags = Native.MOUSEEVENTF_LEFTDOWN; break;
-                case Native.WM_LBUTTONUP: flags = Native.MOUSEEVENTF_LEFTUP; break;
-                case Native.WM_RBUTTONDOWN: flags = Native.MOUSEEVENTF_RIGHTDOWN; break;
-                case Native.WM_RBUTTONUP: flags = Native.MOUSEEVENTF_RIGHTUP; break;
-                case Native.WM_MBUTTONDOWN: flags = Native.MOUSEEVENTF_MIDDLEDOWN; break;
-                case Native.WM_MBUTTONUP: flags = Native.MOUSEEVENTF_MIDDLEUP; break;
-                default: return false;
-            }
-            Native.INPUT[] inputs = new Native.INPUT[] {
-                MoveInput(target),
-                new Native.INPUT { Type = 0, Mouse = new Native.MOUSEINPUT { Flags = flags, MouseData = mouseData } },
-                MoveInput(restore)
-            };
-            return Native.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(Native.INPUT))) == inputs.Length;
         }
         public void Dispose()
         {
@@ -663,7 +489,7 @@ namespace FollowLens
             settings.Width = Settings.Clamp(settings.Width + resize * 20, 100, 1600);
             settings.Height = Settings.Clamp(settings.Height + resize * 20, 100, 1200);
             if (form != null && form.Visible) form.UpdateWheelValues(settings, resize != 0, zoom != 0);
-            engine.Reconfigure(settings); UpdateStatus(); saveTimer.Stop(); saveTimer.Start();
+            engine.Reconfigure(settings); saveTimer.Stop(); saveTimer.Start();
         }
         protected override void ExitThreadCore()
         {

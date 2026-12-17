@@ -32,7 +32,6 @@ namespace FollowLens
             Check("extreme ellipse corners fade outside the shape", ExtremeEllipseFade);
             Check("focus and magnifier mode composition", ModeComposition);
             Check("old cursor footprint restoration", MovementRestoresOldFootprint);
-            Check("magnified clicks map to visible source", MagnifiedClickMapping);
             Check("premultiplied pixels contain no white fringes", PremultipliedInvariant);
             Check("sharpness strengthens a scaled edge", SharpnessContrast);
             Check("one-times sampling stays pixel aligned", PixelAlignedSampling);
@@ -254,32 +253,6 @@ namespace FollowLens
                 Assert(oldAlpha == s.Dim * 255 / 100, "old lens pixels were not restored to the dim layer");
                 Assert(newAlpha == 255, "new lens position is not fully visible");
             }
-        }
-
-        private static void MagnifiedClickMapping()
-        {
-            Rectangle desktop = new Rectangle(0, 0, 1920, 1080);
-            Point pointer = new Point(600, 400);
-            Point source;
-            Assert(LensInput.TryMap(0, pointer, pointer, 360, 360, 2f, desktop, out source) && source == pointer,
-                "lens center did not map to the pointer");
-            Assert(LensInput.TryMap(0, pointer, new Point(690, 400), 360, 360, 2f, desktop, out source) &&
-                source.X == 645 && source.Y == 400, "click inside lens mapped to the wrong source pixel");
-            Assert(LensInput.TryMap(0, pointer, new Point(510, 400), 360, 360, 2f, desktop, out source) &&
-                source.X == 555, "mirrored click mapped incorrectly");
-            Assert(LensInput.TryMap(0, pointer, new Point(780, 400), 360, 360, 2f, desktop, out source),
-                "point on lens edge was rejected");
-            Point outside;
-            Assert(!LensInput.TryMap(0, pointer, new Point(790, 400), 360, 360, 2f, desktop, out outside),
-                "click outside the circle must stay unmapped");
-            Assert(LensInput.TryMap(1, pointer, new Point(800, 400), 400, 200, 2f, desktop, out source),
-                "ellipse edge was rejected");
-            Assert(!LensInput.TryMap(1, pointer, new Point(600, 501), 400, 200, 2f, desktop, out outside),
-                "point outside the ellipse must stay unmapped");
-            Assert(LensInput.TryMap(0, new Point(10, 10), new Point(-170, 10), 360, 360, 2f, desktop, out source) &&
-                source.X == 0 && source.Y == 90, "source rectangle was not clamped to the desktop");
-            Assert(LensInput.TryMap(3, pointer, pointer, 360, 360, 1f, desktop, out source) && source == pointer,
-                "identity zoom changed the click position");
         }
 
         private static void PremultipliedInvariant()
